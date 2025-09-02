@@ -1,0 +1,72 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  group_by: ['alertname', 'service']
+  group_wait: 10s
+  group_interval: 10s
+  repeat_interval: 1h
+  receiver: 'slack-notifications'
+  routes:
+    - match:
+        severity: critical
+      receiver: 'critical-alerts'
+      continue: true
+    - match:
+        service: frontend
+      receiver: 'webhook-self-healing'
+      continue: true
+    - match:
+        service: api
+      receiver: 'webhook-self-healing'
+      continue: true
+    - match:
+        service: nginx
+      receiver: 'webhook-self-healing'
+      continue: true
+
+receivers:
+  - name: 'slack-notifications'
+    webhook_configs:
+      - url: 'http://slack-notifier:5003/notify'
+        send_resolved: true
+        http_config:
+          follow_redirects: true
+        max_alerts: 0
+
+  - name: 'critical-alerts'
+    webhook_configs:
+      - url: 'http://slack-notifier:5003/notify'
+        send_resolved: true
+        http_config:
+          follow_redirects: true
+        max_alerts: 0
+    email_configs:
+      - to: 'admin@yourdomain.com'
+        from: 'alertmanager@yourdomain.com'
+        smarthost: 'smtp.gmail.com:587'
+        auth_username: 'your-email@gmail.com'
+        auth_password: 'your-app-password'
+        headers:
+          subject: '🚨 CRITICAL ALERT: {{ template "email.subject" . }}'
+        html: '{{ template "email.html" . }}'
+
+  - name: 'webhook-self-healing'
+    webhook_configs:
+      - url: 'http://webhook:5001/alert'
+        send_resolved: true
+        http_config:
+          follow_redirects: true
+        max_alerts: 0
+
+templates:
+  - '/etc/alertmanager/template/*.tmpl'
+
+inhibit_rules:
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname', 'service']
+
+

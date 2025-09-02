@@ -1,0 +1,150 @@
+---
+- name: Clear resources and optimize containers
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    container_name: "{{ container_name | default('all') }}"
+    action: "{{ action | default('cleanup') }}"
+
+  tasks:
+    - name: Get system resource usage
+      shell: |
+        echo "=== MEMORY USAGE ==="
+        free -h
+        echo "=== DISK USAGE ==="
+        df -h
+        echo "=== DOCKER DISK USAGE ==="
+        docker system df
+      register: system_resources
+
+    - name: Display system resources
+      debug:
+        msg: "{{ system_resources.stdout_lines }}"
+
+    - name: Clean up unused Docker resources
+      block:
+        - name: Remove unused containers
+          community.docker.docker_container:
+            name: "{{ item }}"
+            state: absent
+            force_kill: true
+          loop: "{{ unused_containers.stdout_lines }}"
+          when: unused_containers.stdout_lines | length > 0
+          register: cleanup_containers
+
+        - name: Remove unused images
+          community.docker.docker_image:
+            name: "{{ item }}"
+            force: true
+          loop: "{{ unused_images.stdout_lines }}"
+          when: unused_images.stdout_lines | length > 0
+          register: cleanup_images
+
+        - name: Remove unused volumes
+          community.docker.docker_volume:
+            name: "{{ item }}"
+            state: absent
+          loop: "{{ unused_volumes.stdout_lines }}"
+          when: unused_volumes.stdout_lines | length > 0
+          register: cleanup_volumes
+
+        - name: Remove unused networks
+          community.docker.docker_network:
+            name: "{{ item }}"
+            state: absent
+          loop: "{{ unused_networks.stdout_lines }}"
+          when: unused_networks.stdout_lines | length > 0
+          register: cleanup_networks
+
+        - name: Prune system
+          community.docker.docker_system_prune:
+            force: true
+            prune_images: true
+            prune_volumes: true
+          register: system_prune
+
+      when: action == 'cleanup'
+
+    - name: Restart specific container if specified
+      block:
+        - name: Restart container
+          community.docker.docker_container:
+            name: "{{ container_name }}"
+            state: started
+            restart: true
+          register: restart_result
+
+        - name: Wait for container to be ready
+          wait_for:
+            timeout: 30
+
+        - name: Verify restart
+          community.docker.docker_container_info:
+            name: "{{ container_name }}"
+          register: final_status
+
+        - name: Display restart result
+          debug:
+            msg: "Container {{ container_name }} restarted successfully - Status: {{ final_status.container.State.Status }}"
+
+      when: action == 'restart' and container_name != 'all'
+
+    - name: Optimize specific container resources
+      block:
+        - name: Get container current resources
+          community.docker.docker_container_info:
+            name: "{{ container_name }}"
+          register: container_info
+
+        - name: Update container with resource limits
+          community.docker.docker_container:
+            name: "{{ container_name }}"
+            state: started
+            restart: true
+            memory: "512m"
+            memory_swap: "1g"
+            cpu_shares: 512
+            cpu_quota: 50000
+            cpu_period: 100000
+          register: optimize_result
+
+        - name: Wait for optimization
+          wait_for:
+            timeout: 30
+
+        - name: Verify optimization
+          community.docker.docker_container_info:
+            name: "{{ container_name }}"
+          register: final_status
+
+        - name: Display optimization result
+          debug:
+            msg: "Container {{ container_name }} optimized successfully - Status: {{ final_status.container.State.Status }}"
+
+      when: action == 'optimize' and container_name != 'all'
+
+    - name: Get final system resource usage
+      shell: |
+        echo "=== FINAL MEMORY USAGE ==="
+        free -h
+        echo "=== FINAL DISK USAGE ==="
+        df -h
+        echo "=== FINAL DOCKER DISK USAGE ==="
+        docker system df
+      register: final_resources
+
+    - name: Display final system resources
+      debug:
+        msg: "{{ final_resources.stdout_lines }}"
+
+    - name: Calculate resource savings
+      set_fact:
+        memory_saved: "{{ (system_resources.stdout | regex_search('Mem:\\s+(\\d+)', '\\1') | int) - (final_resources.stdout | regex_search('Mem:\\s+(\\d+)', '\\1') | int) }}"
+        disk_saved: "{{ (system_resources.stdout | regex_search('Use%\\s+(\\d+)', '\\1') | int) - (final_resources.stdout | regex_search('Use%\\s+(\\d+)', '\\1') | int) }}"
+
+    - name: Display resource savings
+      debug:
+        msg: "Resource optimization completed. Memory freed: {{ memory_saved }}MB, Disk usage reduced: {{ disk_saved }}%"
+      when: memory_saved is defined and disk_saved is defined

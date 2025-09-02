@@ -1,0 +1,97 @@
+---
+- name: Scale service based on load
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    service_name: "{{ service_name | default('api') }}"
+    scale_action: "{{ scale_action | default('up') }}"
+    target_replicas: "{{ target_replicas | default(2) }}"
+
+  tasks:
+    - name: Get current service info
+      community.docker.docker_container_info:
+        name: "{{ service_name }}"
+      register: service_info
+      failed_when: false
+
+    - name: Check if service exists
+      fail:
+        msg: "Service {{ service_name }} not found"
+      when: service_info.exists is not defined or not service_info.exists
+
+    - name: Get all containers for the service
+      community.docker.docker_container_info:
+        name: "{{ service_name }}*"
+      register: all_containers
+
+    - name: Count current replicas
+      set_fact:
+        current_replicas: "{{ all_containers.results | length }}"
+
+    - name: Display current scaling status
+      debug:
+        msg: "Service {{ service_name }} currently has {{ current_replicas }} replicas"
+
+    - name: Scale up service
+      block:
+        - name: Create additional container
+          community.docker.docker_container:
+            name: "{{ service_name }}-{{ item }}"
+            image: "{{ service_info.container.Image }}"
+            state: started
+            restart_policy: unless-stopped
+            env: "{{ service_info.container.Config.Env | default({}) }}"
+            ports: "{{ service_info.container.HostConfig.PortBindings | default({}) }}"
+            volumes: "{{ service_info.container.HostConfig.Binds | default([]) }}"
+            networks: "{{ service_info.container.NetworkSettings.Networks.keys() | list }}"
+          loop: "{{ range(current_replicas, target_replicas) | list }}"
+          register: scale_up_result
+
+        - name: Wait for new containers to be ready
+          wait_for:
+            timeout: 30
+          when: scale_up_result.results | length > 0
+
+        - name: Verify scaling
+          community.docker.docker_container_info:
+            name: "{{ service_name }}*"
+          register: final_containers
+
+        - name: Display final scaling status
+          debug:
+            msg: "Service {{ service_name }} now has {{ final_containers.results | length }} replicas"
+
+      when: scale_action == 'up' and current_replicas < target_replicas
+
+    - name: Scale down service
+      block:
+        - name: Remove excess containers
+          community.docker.docker_container:
+            name: "{{ item.container.Name }}"
+            state: absent
+            force_kill: true
+          loop: "{{ all_containers.results[current_replicas - target_replicas:] }}"
+          register: scale_down_result
+
+        - name: Wait for containers to stop
+          wait_for:
+            timeout: 30
+          when: scale_down_result.results | length > 0
+
+        - name: Verify scaling down
+          community.docker.docker_container_info:
+            name: "{{ service_name }}*"
+          register: final_containers
+
+        - name: Display final scaling status
+          debug:
+            msg: "Service {{ service_name }} now has {{ final_containers.results | length }} replicas"
+
+      when: scale_action == 'down' and current_replicas > target_replicas
+
+    - name: No scaling needed
+      debug:
+        msg: "No scaling needed. Current replicas: {{ current_replicas }}, Target: {{ target_replicas }}"
+      when: (scale_action == 'up' and current_replicas >= target_replicas) or (scale_action == 'down' and current_replicas <= target_replicas)
