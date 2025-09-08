@@ -419,7 +419,12 @@ All services are currently running with the following status:
 
 A comprehensive 2-page project report has been created documenting the complete implementation of this Self-Healing E-Commerce Infrastructure. The report includes:
 
-### 📄 **PROJECT_REPORT.md**
+### 📄 **Project Report (PDF)**
+**[📖 Download Project Report PDF](https://drive.google.com/file/d/1-jowIuripHhtnpq4FTMZ-KCVULJEU0bJ/view?usp=sharing)**
+
+*For Invigilators: Please use the above PDF link to access the complete project documentation*
+
+### 📄 **PROJECT_REPORT.md** (Source)
 - **Abstract**: Overview of the self-healing infrastructure and its capabilities
 - **Introduction**: Problem statement and solution approach
 - **Tools Used**: Complete technology stack and infrastructure components
