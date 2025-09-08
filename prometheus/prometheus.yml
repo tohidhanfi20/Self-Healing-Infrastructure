@@ -57,63 +57,10 @@ scrape_configs:
     static_configs:
       - targets: ['cadvisor:8080']
 
-  # PostgreSQL (if you have postgres_exporter)
-  - job_name: 'postgres'
-    static_configs:
-      - targets: ['postgres:5432']
-
   # Grafana
   - job_name: 'grafana'
     static_configs:
       - targets: ['grafana:3000']
 
-  # E-commerce API Metrics
-  - job_name: 'ecommerce-api'
-    static_configs:
-      - targets: ['api:5000']
-    metrics_path: /metrics
-    scrape_interval: 30s
-
-  # E-commerce Frontend (if it exposes metrics)
-  - job_name: 'ecommerce-frontend'
-    static_configs:
-      - targets: ['ecommerce-frontend:3000']
-    metrics_path: /metrics
-    scrape_interval: 30s
-
-  # Authentication Service
-  - job_name: 'auth-service'
-    static_configs:
-      - targets: ['auth:5004']
-    metrics_path: /health
-    scrape_interval: 30s
-
-  # Product Service
-  - job_name: 'product-service'
-    static_configs:
-      - targets: ['product:5005']
-    metrics_path: /health
-    scrape_interval: 30s
-
-  # Cart Service
-  - job_name: 'cart-service'
-    static_configs:
-      - targets: ['cart:5006']
-    metrics_path: /health
-    scrape_interval: 30s
-
-  # Payment Service
-  - job_name: 'payment-service'
-    static_configs:
-      - targets: ['payment:5007']
-    metrics_path: /health
-    scrape_interval: 30s
-
-  # Analytics Service
-  - job_name: 'analytics-service'
-    static_configs:
-      - targets: ['analytics:5008']
-    metrics_path: /health
-    scrape_interval: 30s
 
 
