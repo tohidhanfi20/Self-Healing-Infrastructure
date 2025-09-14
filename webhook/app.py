@@ -18,6 +18,7 @@ NOTIFICATION_SERVICE_URL = os.getenv("NOTIFICATION_SERVICE_URL", "http://notific
 
 # Recovery strategies for different alert types
 RECOVERY_STRATEGIES = {
+    # Service Down Alerts
     "EcommerceFrontendDown": {"action": "restart", "container": "ecommerce-frontend"},
     "EcommerceAPIDown": {"action": "restart", "container": "ecommerce-api"},
     "AuthServiceDown": {"action": "restart", "container": "ecommerce-auth"},
@@ -32,12 +33,31 @@ RECOVERY_STRATEGIES = {
     "PrometheusDown": {"action": "restart", "container": "ecommerce-prometheus"},
     "AlertmanagerDown": {"action": "restart", "container": "ecommerce-alertmanager"},
     "GrafanaDown": {"action": "restart", "container": "ecommerce-grafana"},
-    "ContainerCrashLoop": {"action": "recreate", "container": None},  # Will be extracted from alert
-    "CriticalCPUUsage": {"action": "scale", "container": None},  # Will trigger scaling
-    "CriticalMemoryUsage": {"action": "cleanup", "container": None},  # Will trigger resource cleanup
-    "CriticalDiskUsage": {"action": "cleanup", "container": None},  # Will trigger resource cleanup
-    "HighResponseTime": {"action": "scale", "container": None},  # Will trigger scaling
-    "CriticalResponseTime": {"action": "scale", "container": "ecommerce-api"},  # Scale API specifically
+    
+    # Performance and Resource Alerts
+    "ContainerCrashLoop": {"action": "recreate", "container": None},
+    "CriticalCPUUsage": {"action": "scale", "container": None},
+    "CriticalMemoryUsage": {"action": "cleanup", "container": None},
+    "CriticalDiskUsage": {"action": "cleanup", "container": None},
+    "HighResponseTime": {"action": "scale", "container": None},
+    "CriticalResponseTime": {"action": "scale", "container": "ecommerce-api"},
+    
+    # Advanced Error Detection and Recovery
+    "NetworkConnectivityIssue": {"action": "restart", "container": "all"},
+    "ServiceStartupFailure": {"action": "recreate", "container": None},
+    "MemoryLeakDetected": {"action": "restart", "container": None},
+    "CPUSpikeDetected": {"action": "scale", "container": None},
+    "DiskIOIssues": {"action": "cleanup", "container": None},
+    "ServiceResponseTimeDegradation": {"action": "scale", "container": None},
+    "DatabaseConnectionPoolExhaustion": {"action": "restart", "container": "ecommerce-postgres"},
+    "ServiceVersionMismatch": {"action": "restart", "container": None},
+    "ResourceStarvation": {"action": "scale", "container": None},
+    "ServiceHealthDegradation": {"action": "restart", "container": None},
+    "AutoScalingTrigger": {"action": "scale", "container": None},
+    "ServiceIsolationRequired": {"action": "isolate", "container": None},
+    "ServiceDependencyIssue": {"action": "restart", "container": "all"},
+    "HighErrorRate": {"action": "restart", "container": None},
+    "ServiceHealthCheckFailure": {"action": "restart", "container": None},
 }
 
 def run_ansible_playbook(playbook: str, extra_vars: Dict[str, Any] = None) -> subprocess.CompletedProcess:
@@ -83,6 +103,16 @@ def run_ansible_cleanup(container_name: str = "all", action: str = "cleanup") ->
         {
             "container_name": container_name,
             "action": action
+        }
+    )
+
+def run_ansible_isolate(container_name: str) -> subprocess.CompletedProcess:
+    """Run the service isolation playbook"""
+    return run_ansible_playbook(
+        "/ansible/isolate_service.yml",
+        {
+            "container_name": container_name,
+            "action": "isolate"
         }
     )
 
@@ -285,6 +315,18 @@ async def handle_alert(request: Request):
             )
             recovery_results[alert_name] = {
                 "action": "recreate",
+                "container": recovery_plan["container"] or service,
+                "returncode": result.returncode,
+                "stdout": result.stdout[-2000:],
+                "stderr": result.stderr[-2000:],
+            }
+            
+        elif recovery_plan["playbook"] == "isolate":
+            result = run_ansible_isolate(
+                recovery_plan["container"] or service
+            )
+            recovery_results[alert_name] = {
+                "action": "isolate",
                 "container": recovery_plan["container"] or service,
                 "returncode": result.returncode,
                 "stdout": result.stdout[-2000:],

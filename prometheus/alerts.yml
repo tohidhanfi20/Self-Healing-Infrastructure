@@ -311,4 +311,128 @@ groups:
           summary: "Service dependency issue"
           description: "API service and database are both down - possible dependency issue"
 
+      # Network Connectivity Issues
+      - alert: NetworkConnectivityIssue
+        expr: probe_success{job="blackbox"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          service: network
+        annotations:
+          summary: "Network connectivity issue"
+          description: "Multiple services experiencing network connectivity issues"
+
+      # Service Startup Failures
+      - alert: ServiceStartupFailure
+        expr: time() - container_start_time_seconds > 300 and up{job=~".*service"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service startup failure"
+          description: "Service {{ $labels.job }} has been failing to start for more than 5 minutes"
+
+      # Memory Leak Detection
+      - alert: MemoryLeakDetected
+        expr: increase(container_memory_usage_bytes[1h]) > 1000000000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Potential memory leak detected"
+          description: "Container {{ $labels.name }} memory usage has increased by more than 1GB in the last hour"
+
+      # CPU Spikes
+      - alert: CPUSpikeDetected
+        expr: rate(container_cpu_usage_seconds_total[1m]) > 0.8
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU spike detected"
+          description: "Container {{ $labels.name }} CPU usage is above 80%"
+
+      # Disk I/O Issues
+      - alert: DiskIOIssues
+        expr: rate(container_fs_io_time_seconds_total[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disk I/O issues detected"
+          description: "High disk I/O activity detected for container {{ $labels.name }}"
+
+      # Service Response Time Degradation
+      - alert: ServiceResponseTimeDegradation
+        expr: probe_duration_seconds{job="blackbox"} > 1 and probe_duration_seconds{job="blackbox"} < 2
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Service response time degradation"
+          description: "Service {{ $labels.instance }} response time is degrading"
+
+      # Database Connection Pool Exhaustion
+      - alert: DatabaseConnectionPoolExhaustion
+        expr: increase(database_connections_active[5m]) > 50
+        for: 2m
+        labels:
+          severity: warning
+          service: database
+        annotations:
+          summary: "Database connection pool exhaustion"
+          description: "Database connection pool is being exhausted rapidly"
+
+      # Service Version Mismatch
+      - alert: ServiceVersionMismatch
+        expr: count by (service) (container_image) > 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Service version mismatch detected"
+          description: "Multiple versions of service {{ $labels.service }} are running"
+
+      # Resource Starvation
+      - alert: ResourceStarvation
+        expr: container_memory_usage_bytes / container_spec_memory_limit_bytes > 0.9
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Resource starvation detected"
+          description: "Container {{ $labels.name }} is using more than 90% of its memory limit"
+
+      # Service Health Degradation
+      - alert: ServiceHealthDegradation
+        expr: probe_success{job="blackbox"} == 0
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Service health degradation"
+          description: "Service {{ $labels.instance }} health check is failing"
+
+      # Auto-scaling Trigger
+      - alert: AutoScalingTrigger
+        expr: rate(container_cpu_usage_seconds_total[5m]) > 0.7
+        for: 3m
+        labels:
+          severity: warning
+          action: scale
+        annotations:
+          summary: "Auto-scaling trigger activated"
+          description: "High CPU usage detected, triggering auto-scaling for {{ $labels.name }}"
+
+      # Service Isolation Required
+      - alert: ServiceIsolationRequired
+        expr: increase(container_restarts_total[10m]) > 3
+        for: 1m
+        labels:
+          severity: critical
+          action: isolate
+        annotations:
+          summary: "Service isolation required"
+          description: "Service {{ $labels.name }} is unstable and requires isolation"
+
 

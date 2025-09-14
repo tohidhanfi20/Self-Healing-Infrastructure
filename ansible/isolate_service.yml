@@ -1,0 +1,57 @@
+---
+- name: Isolate Unstable Service
+  hosts: localhost
+  connection: local
+  gather_facts: no
+  vars:
+    container_name: "{{ container_name | default('nginx') }}"
+    action: "{{ action | default('isolate') }}"
+  
+  tasks:
+    - name: Check if container exists
+      command: docker ps -a --filter name={{ container_name }} --format "{{ '{{.Names}}' }}"
+      register: container_check
+      changed_when: false
+      
+    - name: Stop the unstable container
+      command: docker stop {{ container_name }}
+      when: container_check.stdout != ""
+      register: stop_result
+      
+    - name: Remove the unstable container
+      command: docker rm {{ container_name }}
+      when: container_check.stdout != ""
+      register: remove_result
+      
+    - name: Create isolated network for the service
+      command: docker network create isolated-{{ container_name }}-network
+      ignore_errors: yes
+      register: network_result
+      
+    - name: Restart the service in isolated mode
+      command: docker-compose up -d --scale {{ container_name }}=0
+      when: container_check.stdout != ""
+      register: restart_result
+      
+    - name: Wait for service to stabilize
+      pause:
+        seconds: 30
+      when: container_check.stdout != ""
+      
+    - name: Restart the service normally
+      command: docker-compose up -d {{ container_name }}
+      when: container_check.stdout != ""
+      register: final_restart
+      
+    - name: Remove isolated network
+      command: docker network rm isolated-{{ container_name }}-network
+      ignore_errors: yes
+      when: container_check.stdout != ""
+      
+    - name: Display isolation results
+      debug:
+        msg: |
+          Service {{ container_name }} has been isolated and restarted.
+          Stop Result: {{ stop_result.stdout if stop_result is defined else 'N/A' }}
+          Remove Result: {{ remove_result.stdout if remove_result is defined else 'N/A' }}
+          Final Restart: {{ final_restart.stdout if final_restart is defined else 'N/A' }}

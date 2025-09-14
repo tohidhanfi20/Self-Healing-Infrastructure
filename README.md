@@ -422,7 +422,6 @@ A comprehensive 2-page project report has been created documenting the complete 
 ### 📄 **Project Report (PDF)**
 **[📖 Download Project Report PDF](https://drive.google.com/file/d/1-jowIuripHhtnpq4FTMZ-KCVULJEU0bJ/view?usp=sharing)**
 
-*For Invigilators: Please use the above PDF link to access the complete project documentation*
 
 ### 📄 **PROJECT_REPORT.md** (Source)
 - **Abstract**: Overview of the self-healing infrastructure and its capabilities
